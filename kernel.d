@@ -364,6 +364,10 @@ Process* createProcess(const(ubyte)[] image)
                  PAGE_U | PAGE_R | PAGE_W | PAGE_X);
     }
 
+    // 書き込んだ命令が命令フェッチに見えるのは fence.i の後。
+    // 複数hartの場合は全hartで同期がいる。
+    __asm("fence.i", "");
+
     // 各フィールドを初期化
     proc.pid = i + 1;
     proc.state = PROC_RUNNABLE;
