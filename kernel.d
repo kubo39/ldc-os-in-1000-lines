@@ -102,12 +102,12 @@ template regOps(string op, T, size_t i = 0)
             ~ toDecString!(T.tupleof[i].offsetof) ~ "(sp)\n" ~ regOps!(op, T, i + 1);
 }
 
-T readCsr(string reg, T)()
+uint readCsr(string reg)()
 {
-    return __asm!T("csrr $0, " ~ reg, "=r");
+    return __asm!uint("csrr $0, " ~ reg, "=r");
 }
 
-void writeCsr(string reg)(void* value)
+void writeCsr(string reg)(uint value)
 {
     __asm("csrw " ~ reg ~ ", $0", "r", value);
 }
@@ -116,9 +116,9 @@ enum SCAUSE_ECALL = 8;
 
 void handleTrap(ref TrapFrame f)
 {
-    uint scause = readCsr!("scause", uint)();
-    uint stval = readCsr!("stval", uint)();
-    uint userPc = readCsr!("sepc", uint)();
+    uint scause = readCsr!"scause"();
+    uint stval = readCsr!"stval"();
+    uint userPc = readCsr!"sepc"();
 
     if (scause == SCAUSE_ECALL)
     {
@@ -134,7 +134,7 @@ void handleTrap(ref TrapFrame f)
         panic!("unexpected trap");
     }
 
-    writeCsr!("sepc")(cast(void*)userPc);
+    writeCsr!"sepc"(userPc);
 }
 
 static assert(SysNo.max - SysNo.min + 1 == __traits(allMembers, SysNo).length);
@@ -865,7 +865,7 @@ void fsFlush()
 void kernelMain()
 {
     memset(__bss.ptr, 0, __bss_end.ptr - __bss.ptr);
-    writeCsr!"stvec"(&kernelEntry);
+    writeCsr!"stvec"(cast(uint) &kernelEntry);
     virtioBlkInit();
     fsInit();
 
@@ -877,13 +877,6 @@ void kernelMain()
 
     yield();
     panic!("switched to idle process\n");
-
-    printf!"unreachable here!\n"();
-
-    for (;;)
-    {
-        __asm("wfi", "");
-    }
 }
 
 @section(".text.boot")
